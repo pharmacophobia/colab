@@ -22,7 +22,7 @@ try:
     from openai import AuthenticationError, OpenAI
 except ModuleNotFoundError:
     _venv_py = Path(__file__).resolve().parent / ".venv" / "bin" / "python"
-    if _venv_py.is_file() and Path(sys.executable).resolve() != _venv_py.resolve():
+    if _venv_py.exists() and Path(sys.prefix).resolve() != _venv_py.parent.parent.resolve():
         os.execv(str(_venv_py), [str(_venv_py), *sys.argv])
     sys.exit(
         "Missing 'openai' package in this Python environment.\n"
@@ -91,6 +91,7 @@ def register_in_nexusflow(base_url: str, api_key: str, model: str, name: str = "
         "cfg = get_config(); "
         "cfg.settings.custom_endpoints = [ep for ep in cfg.settings.custom_endpoints if ep.name != p['name']]; "
         "cfg.settings.custom_endpoints.append(CustomEndpointConfig(name=p['name'], base_url=p['base_url'], default_model=p['model'])); "
+        "cfg.settings.default_model = f\"[Custom:{p['name']}] {p['model']}\"; "
         "cfg.save_settings(); "
         "cfg.vault.set_secret('custom:' + p['name'], p['api_key'])"
     )
