@@ -22,13 +22,16 @@ try:
     from openai import AuthenticationError, OpenAI
 except ModuleNotFoundError:
     _venv_py = Path(__file__).resolve().parent / ".venv" / "bin" / "python"
-    if _venv_py.exists() and Path(sys.prefix).resolve() != _venv_py.parent.parent.resolve():
+    if (
+        __name__ == "__main__"
+        and sys.argv
+        and sys.argv[0] not in ("", "-c")
+        and _venv_py.exists()
+        and Path(sys.prefix).resolve() != _venv_py.parent.parent.resolve()
+    ):
         os.execv(str(_venv_py), [str(_venv_py), *sys.argv])
-    sys.exit(
-        "Missing 'openai' package in this Python environment.\n"
-        "Install it in a local venv first:\n"
-        "  cd /home/k/colab_qwen38_27b && python3 -m venv .venv && .venv/bin/pip install openai"
-    )
+    OpenAI = None  # type: ignore[assignment,misc]
+    AuthenticationError = Exception  # type: ignore[assignment,misc]
 
 DEFAULT_MODEL = "qwen3.8:27b"
 
@@ -102,6 +105,51 @@ def register_in_nexusflow(base_url: str, api_key: str, model: str, name: str = "
         f"  Selector : [Custom:{name}] {model}\n"
         f"  Base URL : {base_url}\n"
         f"  Vault Key: custom:{name} (Fernet-encrypted)"
+    )
+    register_in_alphaforge(base_url, api_key, model)
+
+
+def register_in_alphaforge(base_url: str, api_key: str, model: str) -> None:
+    """Register the Colab GPU endpoint & Bearer key as a selectable option in AlphaForge Studio & DevTeam Alpha."""
+    base_url = base_url.rstrip("/")
+    if not base_url.endswith("/v1"):
+        base_url = f"{base_url}/v1"
+
+    cfg_dir = Path.home() / ".config" / "alphaforge"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    cfg_path = cfg_dir / "settings.json"
+    data: dict = {}
+    if cfg_path.is_file():
+        try:
+            loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = loaded
+        except (OSError, ValueError):
+            pass
+
+    data["colab_qwen_base_url"] = base_url
+    data["colab_qwen_api_key"] = api_key
+    data["colab_qwen_models"] = {
+        "discovery_model": model,
+        "architect_model": model,
+        "coder_model": model,
+        "reviewer_model": model,
+    }
+    if data.get("provider") == "colab_qwen":
+        data["base_url"] = base_url
+        data["api_key"] = api_key
+        data.update(data["colab_qwen_models"])
+
+    cfg_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    try:
+        os.chmod(cfg_path, 0o600)
+    except OSError:
+        pass
+    print(
+        f"\nRegistered in AlphaForge Studio & DevTeam Alpha:\n"
+        f"  AlphaForge Provider: Colab GPU (Qwen3.8-27B) -> {model}\n"
+        f"  DevTeam Alpha Model: [Colab GPU] {model}\n"
+        f"  Config File        : {cfg_path} (0600)"
     )
 
 
