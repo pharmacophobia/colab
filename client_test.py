@@ -21,6 +21,9 @@ from pathlib import Path
 try:
     from openai import AuthenticationError, OpenAI
 except ModuleNotFoundError:
+    _venv_py = Path(__file__).resolve().parent / ".venv" / "bin" / "python"
+    if _venv_py.is_file() and Path(sys.executable).resolve() != _venv_py.resolve():
+        os.execv(str(_venv_py), [str(_venv_py), *sys.argv])
     sys.exit(
         "Missing 'openai' package in this Python environment.\n"
         "Install it in a local venv first:\n"
